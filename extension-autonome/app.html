@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tirage</title>
+<style>
+/* VOICE everyday, a small home tool
+   IDEA the instant photo itself: the cropper is the print, white frame with the thick bottom margin
+   PICTURE the print, large, live, draggable
+   COLOUR warm paper ground, near-black ink, one coral accent for the print action
+   TYPE system font (packaged extension: no network fonts)
+   LAYOUT laptop: print left, controls right; phone: title, print, controls */
+:root{color-scheme:light dark;--bg:light-dark(#efe9e1,#191715);--ink:light-dark(#1d1b19,#f1ece6);--mute:light-dark(#6b645c,#a59d94);--line:light-dark(#d6cec3,#3a3531);--panel:light-dark(#f8f4ee,#232020);--acc:#e8553f;--ok:#2f8f5b;--err:#c2321f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding-block:clamp(20px,4vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.status{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.dot.ok{background:var(--ok)}.dot.err{background:var(--err)}.dot.busy{background:#e0a320;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.dot.busy{animation:none}}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);grid-template-rows:auto 1fr;column-gap:clamp(24px,4vw,56px);row-gap:clamp(16px,2vw,24px);align-items:start}
+.stage{grid-column:1;grid-row:1;padding-bottom:0}
+.printer{grid-column:1;grid-row:2;width:min(100%,430px);justify-self:center}
+.panel{grid-column:2;grid-row:1/3}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.stage,.printer,.panel{grid-column:1;grid-row:auto}.printer{order:3;width:100%}}
+.stage{display:flex;justify-content:center;padding:clamp(8px,3vw,32px) 0}
+.print{background:#fbfaf7;padding:5.5% 5.5% 21% 5.5%;width:min(100%,430px);border-radius:3px;box-shadow:0 1px 0 rgba(0,0,0,.08),0 14px 30px -18px rgba(0,0,0,.45);transform:rotate(-1.2deg);transition:transform .3s}
+.print:hover{transform:none}
+.photo{position:relative;aspect-ratio:3/4;background:#222;overflow:hidden;touch-action:none;cursor:grab}
+.photo.drag{cursor:grabbing}
+.photo canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.grid{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent calc(33.33% - .5px),rgba(255,255,255,.55) 0 calc(33.33% + .5px),transparent 0 calc(66.66% - .5px),rgba(255,255,255,.55) 0 calc(66.66% + .5px),transparent 0),linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.55) 0 calc(33.33% + .5px),transparent 0 calc(66.66% - .5px),rgba(255,255,255,.55) 0 calc(66.66% + .5px),transparent 0)}
+.photo.drag .grid{opacity:1}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#ddd;text-align:center;padding:20px;cursor:pointer;background:repeating-linear-gradient(135deg,#262422 0 14px,#2c2a27 14px 28px)}
+.empty strong{font-size:18px;color:#fff}
+.photo.over .empty{background:#3a302c}
+.caption{margin-top:6%;text-align:center;font-size:14px;color:#8a837a}
+.panel{display:grid;gap:22px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.box h2{font-size:15px;margin:0 0 12px;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,.file{font:inherit;font-size:15px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:10px 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.file:hover{border-color:var(--ink)}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--line)}
+.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;width:100%;justify-content:center;font-size:17px;min-height:52px}
+.primary:hover{border-color:#c43f2b;background:#d94a35}
+.ghost{width:100%;justify-content:center}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+label.sl{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;align-items:center;gap:10px;font-size:15px;margin-top:10px}
+label.sl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.stat{font-size:13px;color:var(--mute)}
+.stat b{display:block;font-size:24px;color:var(--ink);font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.bar{margin-top:12px}
+.bar-track{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar-fill{height:100%;width:0;background:var(--acc);border-radius:4px;transition:width .2s}
+.bar.wait .bar-fill{width:30%!important;animation:slide 1.2s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+@media(prefers-reduced-motion:reduce){.bar.wait .bar-fill{animation:none;width:100%!important;opacity:.5}}
+.bar-label{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+.msg{font-size:14px;margin:12px 0 0;min-height:1.4em;white-space:pre-line;overflow-wrap:anywhere}
+.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px;background:var(--bg)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:44px;padding:6px 8px;border-radius:7px;cursor:pointer;text-align:center;font-size:15px;font-weight:500}
+.seg label small{font-size:13px;font-weight:400;color:var(--mute)}
+.seg input:checked+label{background:var(--ink);color:var(--bg)}
+.seg input:checked+label small{color:inherit;opacity:.75}
+.seg input:focus-visible+label{outline:2px solid var(--acc);outline-offset:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tirage</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">Imprimante non vérifiée</span></div>
+  </header>
+
+  <div class="main">
+    <div class="stage">
+      <div class="print">
+        <div class="photo" id="photo">
+          <canvas id="view"></canvas>
+          <div class="grid"></div>
+          <div class="empty" id="empty">
+            <strong>Choisis une photo</strong>
+            <span>Clique ou glisse une image ici</span>
+          </div>
+        </div>
+        <div class="caption" id="caption">Glisse pour cadrer · molette pour zoomer</div>
+      </div>
+    </div>
+
+    <div class="box printer">
+      <h2>Imprimante</h2>
+      <div class="stats">
+        <div class="stat"><b id="sPhotos">–</b>photos</div>
+        <div class="stat"><b id="sBatt">–</b>batterie</div>
+        <div class="stat"><b id="sSize">–</b>format</div>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="check" class="ghost">Vérifier la connexion</button></div>
+      <p class="hint">Allume-la sur batterie (branchée en USB, elle coupe son Bluetooth).<span id="pickHint"> Maj+clic : choisir une autre imprimante.</span></p>
+    </div>
+
+    <div class="panel">
+      <div class="box">
+        <h2>Image</h2>
+        <div class="row">
+          <label class="file">Choisir…<input type="file" id="file" accept="image/*,.heic,.heif"></label>
+          <button id="rotL" title="Tourner à gauche" disabled>↺ 90°</button>
+          <button id="rotR" title="Tourner à droite" disabled>↻ 90°</button>
+          <button id="reset" disabled>Recentrer</button>
+        </div>
+        <label class="sl">Zoom <input type="range" id="zoom" min="1" max="4" step="0.01" value="1" disabled><output id="zoomV">1,0×</output></label>
+        <label class="sl">Exposition <input type="range" id="ev" min="-2.5" max="1" step="0.1" value="-0.7" disabled><output id="evV">−0,7 EV</output></label>
+        <label class="sl">Contraste <input type="range" id="contrast" min="-0.3" max="0.6" step="0.05" value="0.1" disabled><output id="contrastV">+10 %</output></label>
+        <p class="hint">La Link 3 imprime nettement plus clair qu'à l'écran : l'aperçu est donc volontairement sombre. Tes réglages sont retenus.</p>
+        <h2 style="margin-top:18px">Couleur</h2>
+        <div class="seg" role="radiogroup" aria-label="Couleur">
+          <input type="radio" name="tone" id="toneColor" value="color" checked><label for="toneColor">Couleur</label>
+          <input type="radio" name="tone" id="toneBw" value="bw"><label for="toneBw">Noir et blanc</label>
+        </div>
+        <h2 style="margin-top:18px">Rendu</h2>
+        <div class="seg" role="radiogroup" aria-label="Rendu d'impression">
+          <input type="radio" name="film" id="filmRich" value="rich" checked><label for="filmRich">Rich<small>couleurs vives</small></label>
+          <input type="radio" name="film" id="filmNatural" value="natural"><label for="filmNatural">Natural<small>plus doux</small></label>
+        </div>
+      </div>
+
+
+      <div>
+        <button class="primary" id="printBtn" disabled>Imprimer</button>
+        <div class="row" style="margin-top:8px"><button class="ghost" id="testBtn" disabled>Tirage d'essai : 4 expositions sur 1 photo</button></div>
+        <div class="row" style="margin-top:8px"><button class="ghost" id="dryBtn" disabled>Essai à vide (n'imprime pas)</button></div>
+        <div class="bar" id="bar" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Progression de l'envoi">
+          <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+          <div class="bar-label"><span id="barText"></span><span id="barPct"></span></div>
+        </div>
+        <p class="msg" id="msg"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="printer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

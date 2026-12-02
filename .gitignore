@@ -1,0 +1,19 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Fichiers produits par le serveur local
+server.log
+server.pid
+last_print.jpg
+
+# Paquets de l'extension (à régénérer, voir README)
+*.zip
+*.crx
+# Clé privée générée par « Empaqueter l'extension » de Chrome : ne jamais la publier
+*.pem
+
+# Divers
+.env
+.DS_Store

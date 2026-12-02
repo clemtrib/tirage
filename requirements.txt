@@ -1,0 +1,2 @@
+pillow>=10
+simplepyble>=0.10

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Lanceur Tirage : démarre le serveur local s'il ne tourne pas, puis ouvre l'application.
+#   instax           démarre (si besoin) et ouvre le navigateur
+#   instax stop      arrête le serveur
+#   instax restart   redémarre le serveur (après une mise à jour)
+#   instax run       lance le serveur au premier plan (pour voir les logs)
+DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+PORT="${INSTAX_PORT:-8765}"
+URL="http://127.0.0.1:$PORT"
+PY="$DIR/venv/bin/python"
+PIDFILE="$DIR/server.pid"
+
+running() { curl -s -o /dev/null -m 1 "$URL/"; }
+
+start() {
+  running && return 0
+  setsid nohup "$PY" -I -u "$DIR/server.py" --no-browser >"$DIR/server.log" 2>&1 < /dev/null &
+  echo $! > "$PIDFILE"
+  for _ in $(seq 1 30); do running && return 0; sleep 0.2; done
+  echo "Le serveur n'a pas démarré, voir $DIR/server.log" >&2; return 1
+}
+
+stop() {
+  local pid; pid=$(cat "$PIDFILE" 2>/dev/null)
+  if [ -n "$pid" ] && kill "$pid" 2>/dev/null; then
+    for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+    rm -f "$PIDFILE"; echo "Serveur Tirage arrêté."
+  else
+    rm -f "$PIDFILE"; echo "Le serveur ne tournait pas."
+  fi
+}
+
+case "${1:-open}" in
+  run)     exec "$PY" -I -u "$DIR/server.py" ;;
+  stop)    stop ;;
+  restart) stop; start && echo "Serveur Tirage redémarré." ;;
+  open)    start && { xdg-open "$URL" >/dev/null 2>&1 & } ;;
+  *)       echo "Usage : instax [open|stop|restart|run]" >&2; exit 2 ;;
+esac
